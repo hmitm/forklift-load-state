@@ -11,7 +11,16 @@ We curated **1,250 images across two datasets** and manually labeled each target
 
 Dataset A contains 620 images from [forklift v1 by Pedro Gabriel](https://universe.roboflow.com/pedro-gabriel/forklift-nq17r/dataset/1) and 214 from [forklift-person v2 by inoueak](https://universe.roboflow.com/inoueak/forklift-person/dataset/2). For Dataset B, we selected U.S. military photographs from the [Defense Visual Information Distribution Service (DVIDS)](https://www.dvidshub.net/).
 
-The [split and class counts](results/tables/cohorts.csv) and [dataset documentation](EXPERIMENTS.md#data-sources-and-access) are available now. The study images and per-image annotations are pending release review.
+### Download the datasets
+
+[Download all 1,250 annotations and 1,237 images](https://github.com/hmitm/forklift-load-state/releases/tag/datasets-v1.0). The study retains all 1,250 examples. We withheld 12 images from A and one from B when preparing the public files.
+
+| Dataset | Study records | Images available | Annotations | Image downloads | Checksums |
+|---|---:|---:|---|---|---|
+| A | 834 | 822 | [Records](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_A_records.zip) | [Images](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_A_images.zip) | [SHA-256](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/SHA256SUMS_A.txt) |
+| B | 416 | 415 | [Records](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_B_records.zip) | [Part 1](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_B_images_001.zip) · [Part 2](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_B_images_002.zip) · [Part 3](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_B_images_003.zip) · [Part 4](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/Dataset_B_images_004.zip) | [SHA-256](https://github.com/hmitm/forklift-load-state/releases/download/datasets-v1.0/SHA256SUMS_B.txt) |
+
+Download every image part for the chosen dataset. See [extraction and usage](EXPERIMENTS.md#availability) and [full study counts](results/tables/cohorts.csv).
 
 ## Research question
 
@@ -60,7 +69,7 @@ python3 -B -m unittest discover -s tests -v
 | Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. |
 | Authorized images and weights | `views` constructs crops and masks. `train` fits a classifier on A. `infer` evaluates a selected checkpoint on both test sets. The classifier commands require CUDA. |
 
-The [experiment guide](EXPERIMENTS.md) gives input schemas, commands, sampling rules and a module map. The repository contains aggregate results and research code. Images of the study subjects, individual predictions, checkpoints, native detector runtimes and annotations must be supplied separately. Fresh model execution and numerical equivalence after training remain unverified.
+The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and sampling rules. The public images support crop and mask construction. Full training and evaluation require the 13 withheld images and additional inputs. Individual predictions, model weights and native detector runtimes remain separate. Fresh training equivalence remains unverified.
 
 ## Study design
 

@@ -22,7 +22,17 @@ The study author manually selected U.S. military photographs from the [Defense V
 
 ### Availability
 
-The repository currently provides code, aggregate results and plots. We are reviewing the study images and per-image records for redistribution. The source links alone cannot reconstruct the exact samples, labels, detector boxes or group assignments. Individual predictions, training records, checkpoints and derived views are excluded. Check the individual asset pages and the [DVIDS use notice](https://www.dvidshub.net/about/copyright) for reuse restrictions.
+The [data release](README.md#download-the-datasets) includes every annotation, 822 of 834 A images and 415 of 416 B images. The full records retain the frozen labels, splits, anonymized groups and selected detector boxes. Rows with `availability=withheld` have blank file paths and digests. The published subset contains 575 A training images, 123 A validation images, 124 A test images and 415 external images. All original results use the full study cohorts.
+
+Download the records, checksum lists and all image parts. Verify them with `sha256sum -c SHA256SUMS_A.txt` and `sha256sum -c SHA256SUMS_B.txt`. Extract the ZIPs into the same empty directory. The complete annotation files are `records/A.csv` and `records/B.csv`. The two `*_available.csv` files include only distributed images. From the repository root, set `IMAGES` to the extraction directory and run the following example.
+
+```sh
+NEW="$(mktemp -d)"
+python3 -B -m forklift views --cases "$IMAGES/records/A_available.csv" --images "$IMAGES" --view exp050 --output "$NEW/views_A"
+python3 -B -m forklift views --cases "$IMAGES/records/B_available.csv" --images "$IMAGES" --view exp050 --output "$NEW/views_B"
+```
+
+The full-cohort training and inference commands below still require complete manifests and separately supplied inputs. Keep subset results separate. The release excludes private identifiers, model predictions, training logs, checkpoints, rendered views and bootstrap draws. Read the dataset cards, `records/A_sources.csv`, `records/B_sources.csv` and the [DVIDS use notice](https://www.dvidshub.net/about/copyright) before reuse.
 
 > The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
 
