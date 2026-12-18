@@ -1,0 +1,13 @@
+split,subset,n,quantity,estimate_pp,lower_pp,upper_pp,analysis_population,resampling
+A_test,substantially_covered,56,Exp-DD,5.017676523116,1.281502167725,8.970283776633,A_test,paired_image
+A_test,clearly_truncated,69,Exp-DD,6.695978769014,2.601708683805,11.280295220573,A_test,paired_image
+A_test,truncated_minus_covered,125,Exp-DD_difference,1.678302245897,-4.124638646528,7.651449962992,A_test,paired_image
+A_test,identical,58,Exp-Raw,2.026043970537,0.863787381954,3.385948107254,A_test,paired_image
+A_test,nonidentical,67,Exp-Raw,4.537048039437,1.357648947173,7.982712226336,A_test,paired_image
+B416,substantially_covered,273,Exp-DD,18.735685006552,15.275406895564,22.129966291025,B407,paired_image
+B416,clearly_truncated,134,Exp-DD,20.513848317715,16.957800852040,24.333840402664,B407,paired_image
+B416,truncated_minus_covered,407,Exp-DD_difference,1.778163311163,-3.077630843824,6.913350325681,B407,paired_image
+B416,identical,174,Exp-Raw,2.659696746910,1.004852252289,4.337510363312,B416,paired_image
+B416,nonidentical,242,Exp-Raw,5.989742995183,3.940936531500,8.107749315555,B416,paired_image
+B416,adequate,407,Exp-DD,18.813913647396,16.154105858969,21.551120772920,B407,paired_image
+B416,adequate_minus_all,416,Exp-DD_difference,0.262028930246,-0.372350134905,1.040256518105,B407_vs_B416,paired_image

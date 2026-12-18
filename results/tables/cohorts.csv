@@ -1,0 +1,5 @@
+split,empty,loaded,n,groups
+A_train,318,266,584,486
+A_validation,69,56,125,104
+A_test,68,57,125,115
+B416,168,248,416,376

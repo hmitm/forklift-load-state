@@ -1,0 +1,6 @@
+stage,detector,score_threshold,candidates,selected_iou50,no_eligible_box
+initial,GLIP-T,0.30,878,834,0
+initial,Grounding DINO-B,0.25,878,827,4
+initial,OmDet-Turbo,0.30,878,795,28
+initial,YOLOE-11L,0.05,878,707,96
+initial,YOLO-World v2-X,0.01,878,662,184
