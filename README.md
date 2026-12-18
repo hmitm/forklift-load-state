@@ -2,16 +2,16 @@
 
 ## Dataset A and Dataset B
 
-We curated **1,250 images** and manually labeled the target forklift in each image as **empty** or **loaded**. Both datasets use the same labeling criteria. We used Dataset A for training, model selection and internal testing, and reserved Dataset B for external evaluation.
+We curated **1,250 images across two datasets** and manually labeled each target forklift as **empty** or **loaded** under a shared set of criteria. We used Dataset A for training, model selection and internal testing, and reserved Dataset B for external evaluation.
 
 | Dataset | Images | Empty | Loaded | Evaluation design |
 |---|---:|---:|---:|---|
 | **A** · Roboflow Universe | 834 | 455 | 379 | 584 training, 125 validation and 125 test images. Each scene belongs to one split. |
 | **B** · DVIDS | 416 | 168 | 248 | External test set covering 376 events. |
 
-For Dataset A, we selected images from two object detection datasets, [Forklift v1 by siemav](https://universe.roboflow.com/siemav/forklift-qxrb4/dataset/1) and [forklift-person v2 by inoueak](https://universe.roboflow.com/inoueak/forklift-person/dataset/2). For Dataset B, we selected U.S. military photographs from the [Defense Visual Information Distribution Service (DVIDS)](https://www.dvidshub.net/).
+Dataset A contains 620 images from [forklift v1 by Pedro Gabriel](https://universe.roboflow.com/pedro-gabriel/forklift-nq17r/dataset/1) and 214 from [forklift-person v2 by inoueak](https://universe.roboflow.com/inoueak/forklift-person/dataset/2). For Dataset B, we selected U.S. military photographs from the [Defense Visual Information Distribution Service (DVIDS)](https://www.dvidshub.net/).
 
-**Data access.** See the [split and class counts](results/tables/cohorts.csv) and [dataset sources, selection criteria and reuse terms](EXPERIMENTS.md#data-sources-and-access). This repository currently provides aggregate results. The images, per-image labels and split assignments are not included.
+The [split and class counts](results/tables/cohorts.csv) and [dataset documentation](EXPERIMENTS.md#data-sources-and-access) are available now. The study images and per-image annotations are pending release review.
 
 ## Research question
 

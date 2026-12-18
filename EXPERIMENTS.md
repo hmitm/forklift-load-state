@@ -6,18 +6,23 @@
 
 Two object detection datasets on Roboflow Universe supplied the candidate images. Both project pages list [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) for the source material.
 
-| Creator | Source and version | Images entering the detector screen |
-|---|---|---:|
-| siemav | [Forklift Dataset, v1](https://universe.roboflow.com/siemav/forklift-qxrb4/dataset/1), June 2023 | 659 |
-| inoueak | [forklift-person Dataset, v2](https://universe.roboflow.com/inoueak/forklift-person/dataset/2), April 2023 | 219 |
+| Creator | Source and version | Screened | Retained | Empty | Loaded |
+|---|---|---:|---:|---:|---:|
+| Pedro Gabriel | [forklift v1](https://universe.roboflow.com/pedro-gabriel/forklift-nq17r/dataset/1), August 2022 | 659 | 620 | 398 | 222 |
+| inoueak | [forklift-person v2](https://universe.roboflow.com/inoueak/forklift-person/dataset/2), April 2023 | 219 | 214 | 57 | 157 |
+| **Total** | | **878** | **834** | **455** | **379** |
 
-The study selected these 878 candidates, assigned empty or loaded labels by manual review and evaluated localization against reference boxes. The counts above precede the localization screen. Of the 878 images, 834 qualified for the scene-based classification split. Raw, DD, Exp and the two masking controls were constructed for this study.
+We assigned a manual load-state label to each candidate and evaluated the selected detection against its reference box. The 834 images that met the localization criterion entered the scene-based split. The last two columns count retained images only. We constructed the Raw, DD and Exp inputs and the two masking controls from these images.
+
+We verified the source of each candidate by matching both the image and its detection annotation to the original versioned exports. This corrected an earlier attribution of the first 659 candidates to siemav. The correction leaves the study images, labels, splits, group assignments and results unchanged.
 
 ### Dataset B
 
 The study author manually selected U.S. military photographs from the [Defense Visual Information Distribution Service](https://www.dvidshub.net/) and labeled the target forklift in each image using the same criteria as for Dataset A. The external evaluation includes 416 images across 376 event groups, with 168 empty and 248 loaded examples. All nine images judged to have inadequate localization remain in the primary analysis.
 
-The repository distributes research code, aggregate tables and plots. Source photographs, derived image files, case identifiers, per-image annotations and predictions are excluded. The source links identify the collections. Reconstructing the exact cohorts also requires the study's selection and grouping records. Consult the individual asset pages and [DVIDS use notice](https://www.dvidshub.net/about/copyright) before reusing imagery.
+### Availability
+
+The repository currently provides code, aggregate results and plots. We are reviewing the study images and per-image records for redistribution. The source links alone cannot reconstruct the exact samples, labels, detector boxes or group assignments. Individual predictions, training records, checkpoints and derived views are excluded. Check the individual asset pages and the [DVIDS use notice](https://www.dvidshub.net/about/copyright) for reuse restrictions.
 
 > The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
 
