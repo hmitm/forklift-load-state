@@ -1,0 +1,6 @@
+# The frozen table digests include the original line endings.
+*.csv -text
+*.png binary
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf

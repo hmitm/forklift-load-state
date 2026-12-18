@@ -1,0 +1,65 @@
+# Forklift load-state classification
+
+How much of an image should a classifier see after a detector locates a forklift? This study compares the original image (**Raw**), the selected detector box (**DD**) and the same box expanded on all four sides (**Exp**). The task is to distinguish a loaded forklift from an empty one.
+
+## What changed with resolution?
+
+Exp improved mean Macro-F1 over DD at both resolutions. Against Raw, the result depended on the cohort. At 448 pixels, Exp was 0.42 percentage points below Raw on A test (95% paired interval −1.98 to +1.10) and 5.08 points above Raw on B416 (+3.41 to +6.82).
+
+| Cohort | Pixels | Raw (%) | DD (%) | Exp (%) | Exp − DD (pp) | Exp − Raw (pp) |
+|---|---:|---:|---:|---:|---:|---:|
+| A test | 224 | 84.93 | 82.35 | 88.25 | +5.89 | +3.32 |
+| A test | 448 | 90.07 | 81.76 | 89.64 | +7.88 | −0.42 |
+| B416 | 224 | 71.25 | 57.28 | 75.83 | +18.55 | +4.58 |
+| B416 | 448 | 73.30 | 55.47 | 78.37 | +22.90 | +5.08 |
+
+![Paired Macro-F1 differences with 95% scene or event bootstrap intervals](figures/02_paired_contrasts.png)
+
+Differences use unrounded scores. The two panels have different horizontal scales. All test comparisons use the same five classifiers and five seeds.
+
+## Run the checks
+
+Use Python 3.11 from the repository root. The first command runs offline with the standard library. It checks the [18 table digests](results/SHA256SUMS.txt), reconstructs confusion counts and Macro-F1 for 300 scores, and checks the model averages, 392 interval centers and supporting contrasts. The interval endpoints in this check come from the archive.
+
+```sh
+python3 -I -B scripts/verify_results.py
+python3 -B -m forklift --help
+```
+
+To rebuild the figures and run the tests, use a separate environment. The following shell commands create a temporary parent outside the repository. The plotter creates four PNGs and four SVGs in a new directory. Rendering can vary with fonts and library versions.
+
+```sh
+python3 -m pip install -r requirements-figures.txt -r requirements-analysis.txt
+export PYTHONNOUSERSITE=1
+NEW="$(mktemp -d)"
+NEW_FIGURES="$NEW/figures"
+python3 -B scripts/plot_results.py "$NEW_FIGURES"
+python3 -B -m unittest discover -s tests -v
+```
+
+## What you can reproduce
+
+| Available inputs | Commands and scope |
+|---|---|
+| This repository | Check the aggregates, rebuild the figures and test the implementation with synthetic examples. No model runtime is needed. |
+| Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. |
+| Authorized images and weights | `views` constructs crops and masks. `train` fits a classifier on A. `infer` evaluates a selected checkpoint on both test sets. The classifier commands require CUDA. |
+
+The [experiment guide](EXPERIMENTS.md) gives input schemas, commands, sampling rules and a module map. The repository contains aggregate results and research code. Images of the study subjects, individual predictions, checkpoints, native detector runtimes and annotations must be supplied separately. Fresh model execution and numerical equivalence after training remain unverified.
+
+## Study design
+
+**Dataset A** draws on two Roboflow Universe projects, [Forklift by siemav](https://universe.roboflow.com/siemav/forklift-qxrb4) and [forklift-person by inoueak](https://universe.roboflow.com/inoueak/forklift-person). The initial five-detector screen evaluated 878 candidate images. GLIP-T produced 834 eligible matches at IoU ≥ 0.50. A scene-based split assigned 584 images to training, 125 to validation and 125 to testing.
+
+**Dataset B** is a study-specific collection of U.S. military photographs manually selected from the [Defense Visual Information Distribution Service (DVIDS)](https://www.dvidshub.net/). The same load-state labeling criteria applied to both datasets. B416 is the primary external test cohort, formed after 38 exclusions from 454 images. The 407 localization-adequate cases form a sensitivity analysis only.
+
+See [data sources and access](EXPERIMENTS.md#data-sources-and-access) for dataset versions, credits, source terms and the changes made for this study.
+
+The expansion per side was chosen on A validation from 20 ratios. The selected ratio of 0.50 doubles nominal width and height before clipping. The same ratio was used at 224 and 448 pixels. The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. Each view and resolution used a separate fit. All 150 fits were evaluated on both test cohorts. Fifty additional fits examined complementary masks at 224 pixels.
+
+## Scope and interpretation
+
+- The paired change in Exp minus Raw from 224 to 448 pixels was −3.74 pp on A (95% interval −5.65 to −1.95) and +0.49 pp on B416 (−1.11 to +2.07). The external results leave the direction of the change uncertain.
+- Relative to Raw at 448 pixels on B416, Exp raised empty recall by 17.17 pp and reduced loaded recall by 6.82 pp. Selecting an input strategy requires considering both error types.
+- Manual coverage groups did not establish a larger gain under visible truncation. The mechanism remains open.
+- These results describe classification of an identified target. The internal set conditions on successful localization. The study does not measure performance for all missed detections or crowded scenes.
