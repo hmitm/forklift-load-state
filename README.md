@@ -1,6 +1,21 @@
 # Forklift load-state classification
 
-How much of an image should a classifier see after a detector locates a forklift? This study compares the original image (**Raw**), the selected detector box (**DD**) and the same box expanded on all four sides (**Exp**). The task is to distinguish a loaded forklift from an empty one.
+## Dataset A and Dataset B
+
+We curated **1,250 images** and manually labeled the target forklift in each image as **empty** or **loaded**. Both datasets use the same labeling criteria. We used Dataset A for training, model selection and internal testing, and reserved Dataset B for external evaluation.
+
+| Dataset | Images | Empty | Loaded | Evaluation design |
+|---|---:|---:|---:|---|
+| **A** · Roboflow Universe | 834 | 455 | 379 | 584 training, 125 validation and 125 test images. Each scene belongs to one split. |
+| **B** · DVIDS | 416 | 168 | 248 | External test set covering 376 events. |
+
+For Dataset A, we selected images from two object detection datasets, [Forklift v1 by siemav](https://universe.roboflow.com/siemav/forklift-qxrb4/dataset/1) and [forklift-person v2 by inoueak](https://universe.roboflow.com/inoueak/forklift-person/dataset/2). For Dataset B, we selected U.S. military photographs from the [Defense Visual Information Distribution Service (DVIDS)](https://www.dvidshub.net/).
+
+**Data access.** See the [split and class counts](results/tables/cohorts.csv) and [dataset sources, selection criteria and reuse terms](EXPERIMENTS.md#data-sources-and-access). This repository currently provides aggregate results. The images, per-image labels and split assignments are not included.
+
+## Research question
+
+How much of an image should a classifier see after a detector locates a forklift? This study compares the original image (**Raw**), the selected detector box (**DD**) and the same box expanded on all four sides (**Exp**).
 
 ## What changed with resolution?
 
@@ -49,11 +64,7 @@ The [experiment guide](EXPERIMENTS.md) gives input schemas, commands, sampling r
 
 ## Study design
 
-**Dataset A** draws on two Roboflow Universe projects, [Forklift by siemav](https://universe.roboflow.com/siemav/forklift-qxrb4) and [forklift-person by inoueak](https://universe.roboflow.com/inoueak/forklift-person). The initial five-detector screen evaluated 878 candidate images. GLIP-T produced 834 eligible matches at IoU ≥ 0.50. A scene-based split assigned 584 images to training, 125 to validation and 125 to testing.
-
-**Dataset B** is a study-specific collection of U.S. military photographs manually selected from the [Defense Visual Information Distribution Service (DVIDS)](https://www.dvidshub.net/). The same load-state labeling criteria applied to both datasets. B416 is the primary external test cohort, formed after 38 exclusions from 454 images. The 407 localization-adequate cases form a sensitivity analysis only.
-
-See [data sources and access](EXPERIMENTS.md#data-sources-and-access) for dataset versions, credits, source terms and the changes made for this study.
+The initial five-detector screen evaluated 878 candidate images for Dataset A. GLIP-T produced 834 eligible matches at IoU ≥ 0.50. After 38 exclusions from 454 photographs, the primary external evaluation (B416) retained 416 images, including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
 
 The expansion per side was chosen on A validation from 20 ratios. The selected ratio of 0.50 doubles nominal width and height before clipping. The same ratio was used at 224 and 448 pixels. The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. Each view and resolution used a separate fit. All 150 fits were evaluated on both test cohorts. Fifty additional fits examined complementary masks at 224 pixels.
 
