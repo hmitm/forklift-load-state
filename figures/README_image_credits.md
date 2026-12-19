@@ -1,6 +1,10 @@
-# Photo credits for the README comparison
+# Photo credits for the README figures
 
-The [forklift load-state dataset release](https://github.com/hmitm/forklift-load-state/releases/tag/datasets-v1.0) provides the photographs, labels and GLIP-T boxes used here. The figure pairs the original frame with the detection crop and a crop extended by half the box width on the left and right and half its height above and below. We clipped the crops to the frame, resized each view to 448 × 448 and scaled the layout for display. Loaded and empty are dataset labels.
+The [forklift load-state dataset release](https://github.com/hmitm/forklift-load-state/releases/tag/datasets-v1.0) provides the photographs, labels and GLIP-T boxes used here. Loaded and empty are dataset labels.
+
+The [input comparison](Forklift_README_4plus4.jpg) shows the full image (Raw), the Default Detector (DD) crop using the selected GLIP-T box without an added margin, and the expanded crop (Exp). We extended the box by half its width on each side and half its height above and below, clipped it to the frame, resized each view to 448 × 448 and scaled the layout for display.
+
+The [masking comparison](readme_masking.png) uses B0239 and B0042. Each row shows the same expanded crop with only the box interior visible, only the surrounding area visible, and both regions visible. We applied the masks before resizing each view to 224 × 224.
 
 ## Dataset A
 
