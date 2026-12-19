@@ -8,7 +8,7 @@ We started with the **full image (Raw)**. We expected that detecting the forklif
 
 We [compared five detectors](results/tables/detector_screen.csv) on 878 candidate images for Dataset A. We chose **GLIP-T** because it matched the reference box at IoU ≥ 0.50 in **834 images**, the highest count among the five. The **Default Detector (DD) crop** uses the selected GLIP-T box without adding a margin.
 
-On Dataset A’s test set at 224 px, mean Macro-F1 fell from **84.93% with Raw** to **82.35% with DD**.
+On Dataset A’s test set at 224 px, mean Macro-F1 fell from **84.93% with Raw** to **82.35% with DD**. DD scored lower in [19 of 25 matched comparisons](results/tables/runs.csv), with one tie. Averaged over seeds, DD scored lower for four of the five architectures.
 
 Comparing the crops with the original images, we noticed a recurring pattern. DD sometimes showed the cab and mast clearly while cutting off the forks, making it hard to see whether they were bare or supporting a load. Would an **expanded crop (Exp)** bring those clues back into view and improve classification?
 
@@ -27,7 +27,7 @@ At α = 0.50, we extend the box by half its width on the left and right and by h
 
 We averaged validation Macro-F1 over seeds for each classifier, then ranked the margins by the geometric mean across the five classifiers. The score at 0.50 was 85.64%. The two neighboring margins, 0.45 and 0.55, both scored 85.34% after rounding.
 
-The second curve uses the final training seeds. Three seeds overlap with the original selection, so this curve serves as a sensitivity check. [Validation scores](results/tables/validation_sweep.csv)
+We repeated the ranking on the same validation images using the five seeds from the final experiments. The second curve shows that α = 0.50 again ranked first, just 0.052 percentage points ahead of 0.55. [Validation scores](results/tables/validation_sweep.csv)
 
 </details>
 
@@ -162,13 +162,15 @@ python3 -B -m unittest discover -s tests -v
 | Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. |
 | Authorized images and weights | `views` constructs crops and masks. `train` fits a classifier on A. `infer` evaluates a selected checkpoint on both test sets. The classifier commands require CUDA. |
 
-The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and sampling rules. The public images support crop and mask construction. Full training and evaluation require the 13 withheld images and additional inputs. Individual predictions, model weights and native detector runtimes remain separate. Fresh training equivalence remains unverified.
+The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and sampling rules. The public images support crop and mask construction. Exact reproduction of the full training and evaluation protocol requires the 13 withheld images and the original model inputs. The release excludes model weights and native detector runtimes. We have not verified that retraining reproduces the reported scores.
+
+The public tables provide per-run metrics and aggregate results. Recomputing the paired bootstrap intervals requires image-level predictions, which are not included in the release.
 
 ## Study design
 
-The 834 images that met the GLIP-T localization criterion formed Dataset A. After 38 exclusions from 454 photographs, the primary external evaluation (B416) retained 416 images, including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
+The 834 images that met the GLIP-T localization criterion formed Dataset A. The primary external evaluation used all 416 photographs in Dataset B (B416), including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
 
-The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. Each view and resolution used a separate fit. All 150 fits were evaluated on both test cohorts. Fifty additional fits examined complementary masks at 224 pixels.
+The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. We trained separate classifiers for Raw, DD and Exp at 224 × 224 and 448 × 448 pixels. Each resolution contributed 75 fits. We evaluated all 150 classifiers on both test sets. Fifty additional fits examined complementary masks at 224 pixels.
 
 ## Scope and interpretation
 
