@@ -24,17 +24,19 @@ Download every image part for the chosen dataset. See [extraction and usage](EXP
 
 ## Does the default detector crop help?
 
-We expected that removing some background would make it easier to tell whether a forklift was carrying a load. For the **Default Detector (DD) crop**, we used the selected GLIP-T bounding box without adding a margin.
+We started with the **full image (Raw)**. We expected that detecting the forklift first and cropping away background clutter would make it easier to tell whether it was loaded or empty.
 
-On Dataset A’s test set at 224 px, mean Macro-F1 fell from **84.93% with the full image (Raw)** to **82.35% with DD**.
+We [compared five detectors](results/tables/detector_screen.csv) on 878 candidate images for Dataset A. We chose **GLIP-T** because it matched the reference box at IoU ≥ 0.50 in **834 images**, the highest count among the five. The **Default Detector (DD) crop** uses the selected GLIP-T box without adding a margin.
 
-We suspected that the forks or the load sometimes fell outside the detector box. Would an **expanded crop (Exp)** bring those clues back into view?
+On Dataset A’s test set at 224 px, mean Macro-F1 fell from **84.93% with Raw** to **82.35% with DD**.
+
+Comparing the crops with the original images, we noticed a recurring pattern. DD sometimes showed the cab and mast clearly while cutting off the forks, making it hard to see whether they were bare or supporting a load. Would an **expanded crop (Exp)** bring those clues back into view and improve classification?
 
 [![Eight forklifts from Dataset A and Dataset B. Loaded examples appear on the left and empty examples on the right. Each triplet shows Raw, DD and Exp.](figures/Forklift_README_4plus4.jpg)](figures/Forklift_README_4plus4.jpg)
 
-In A0616, the wider crop reveals the crate. In B0042, it reveals the empty forks. Each triplet shows Raw, DD and Exp. The labels give the ground truth. [Image credits](figures/README_image_credits.md)
+In **A0616**, Exp brings the crate back into view. In **B0042**, it reveals the empty forks. Each triplet shows Raw, DD and Exp. The labels give the ground truth. [Image credits](figures/README_image_credits.md)
 
-**How much context should we keep?** We compared 20 margins using only Dataset A’s validation set. **α = 0.50 per side** ranked first. With this margin, Exp scored **88.25%** on A’s 224 px test set.
+**How far should we expand the box?** We compared 20 margins using only Dataset A’s validation set. **α = 0.50 per side** ranked first. With that margin fixed, Exp reached **88.25%** mean Macro-F1 on Dataset A’s test set at 224 px.
 
 <details>
 <summary>How we chose the margin on Dataset A</summary>
@@ -162,7 +164,7 @@ The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and samplin
 
 ## Study design
 
-The initial five-detector screen evaluated 878 candidate images for Dataset A. GLIP-T produced 834 eligible matches at IoU ≥ 0.50. After 38 exclusions from 454 photographs, the primary external evaluation (B416) retained 416 images, including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
+The 834 images that met the GLIP-T localization criterion formed Dataset A. After 38 exclusions from 454 photographs, the primary external evaluation (B416) retained 416 images, including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
 
 The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. Each view and resolution used a separate fit. All 150 fits were evaluated on both test cohorts. Fifty additional fits examined complementary masks at 224 pixels.
 
