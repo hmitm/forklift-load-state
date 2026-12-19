@@ -1,4 +1,4 @@
-"""Activation recomputation for the four-model extension at 448 pixels."""
+"""Activation recomputation at 448 pixels for architectures other than ResNet-50."""
 
 import contextlib
 

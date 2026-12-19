@@ -22,7 +22,7 @@ DRAWS = 10_000
 DEVELOPMENT = {"A_train": (584, 266, 486), "A_validation": (125, 56, 104)}
 SETS = {"A_test": (125, 57, 115), "B416": (416, 248, 376)}
 RUNS = tuple(itertools.product(MODELS, SEEDS, SIZES, REGIONS))
-# The earlier grid included every 224 fit and all ResNet-50 fits at 448.
+# REUSED is a subset of RUNS for provenance checks and adds no fits to the panel.
 REUSED = frozenset(run for run in RUNS if run[2] == 224 or run[0] == "resnet50")
 XYZ = ("x1", "y1", "x2", "y2")
 
