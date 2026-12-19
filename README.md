@@ -22,29 +22,50 @@ Dataset A contains 620 images from [forklift v1 by Pedro Gabriel](https://univer
 
 Download every image part for the chosen dataset. See [extraction and usage](EXPERIMENTS.md#availability) and [full study counts](results/tables/cohorts.csv).
 
-## Research question
+## Does the default detector crop help?
 
-How much of an image should a classifier see after a detector locates a forklift? This study compares the original image (**Raw**), the selected detector box (**DD**) and the same box expanded on all four sides (**Exp**).
+We expected that removing some background would make it easier to tell whether a forklift was carrying a load. For the **Default Detector (DD) crop**, we used the selected GLIP-T bounding box without adding a margin.
+
+On Dataset A’s test set at 224 px, mean Macro-F1 fell from **84.93% with the full image (Raw)** to **82.35% with DD**.
+
+We suspected that the forks or the load sometimes fell outside the detector box. Would an **expanded crop (Exp)** bring those clues back into view?
 
 [![Eight forklifts from Dataset A and Dataset B. Loaded examples appear on the left and empty examples on the right. Each triplet shows Raw, DD and Exp.](figures/Forklift_README_4plus4.jpg)](figures/Forklift_README_4plus4.jpg)
 
-Each triplet shows the full image, the GLIP-T detection crop and the expanded crop (α = 0.50 per side). In A0616 the expansion brings the crate back into view. In B0042 it reveals the empty forks. The labels show the ground truth. [Image credits](figures/README_image_credits.md)
+In A0616, the wider crop reveals the crate. In B0042, it reveals the empty forks. Each triplet shows Raw, DD and Exp. The labels give the ground truth. [Image credits](figures/README_image_credits.md)
+
+**How much context should we keep?** We compared 20 margins using only Dataset A’s validation set. **α = 0.50 per side** ranked first. With this margin, Exp scored **88.25%** on A’s 224 px test set.
+
+<details>
+<summary>How we chose the margin on Dataset A</summary>
+
+![Validation Macro-F1 peaks near 0.50 across the 20 tested margins on A.](figures/01_validation.png)
+
+At α = 0.50, we extend the box by half its width on the left and right and by half its height above and below. This doubles both dimensions before clipping to the image.
+
+We averaged validation Macro-F1 over seeds for each classifier, then ranked the margins by the geometric mean across the five classifiers. The score at 0.50 was 85.64%. The two neighboring margins, 0.45 and 0.55, both scored 85.34% after rounding.
+
+The second curve uses the final training seeds. Three seeds overlap with the original selection, so this curve serves as a sensitivity check. [Validation scores](results/tables/validation_sweep.csv)
+
+</details>
 
 ## What did we find?
 
-**Expanding the detection box improved mean Macro-F1 on both test sets at both resolutions.** On Dataset B, the gain over tight crops was **18.55 percentage points at 224 px** and **22.90 points at 448 px**.
+**The gain carried over to an external dataset without retuning.** We trained the classifiers and selected checkpoints on A. We applied those checkpoints to **Dataset B**, a separate collection of 416 DVIDS photographs, with the decision threshold and crop margin (α = 0.50) unchanged.
+
+At 224 px on B, mean Macro-F1 was **71.25% for Raw, 57.28% for DD and 75.83% for Exp**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/readme_macro_f1_dark.png">
-  <img src="figures/readme_macro_f1.png" alt="Mean Macro-F1 for full images, tight crops and expanded crops at 224 and 448 px. Tight crops scored lowest in all four comparisons. Expanded crops scored highest in three. The table below gives all scores.">
+  <img src="figures/readme_macro_f1.png" alt="Mean Macro-F1 for full images (Raw), Default Detector (DD) crops and expanded crops (Exp) at 224 and 448 px. DD scored lowest in all four comparisons. Exp scored highest in three. The table below gives all scores.">
 </picture>
 
-At 224 px, expanded crops also scored higher than full images on both test sets. At 448 px, **full images caught up on Dataset A** (90.07% for Raw vs. 89.64% for Exp), while **Exp still led Raw by 5.08 percentage points on Dataset B**.
+**Exp outscored DD for all five classifiers** on both test sets at both resolutions, averaging over five seeds each. On B, the gains were **18.55 percentage points at 224 px** and **22.90 at 448 px**. Both 95% confidence intervals stayed above zero when we resampled whole events.
 
 <details>
-<summary>View scores and paired 95% confidence intervals</summary>
+<summary>Scores and paired bootstrap intervals by scene or event</summary>
 
-Raw, DD and Exp show mean Macro-F1 (%) across five classifiers with five seeds each. Differences use unrounded scores and are in percentage points.
+Photographs from the same event can show nearly identical scenes. We kept related images together in 10,000 paired bootstrap draws, sampling **115 scenes on A** and **376 events on B**. Each draw used the same sampled groups for every input, classifier and seed.
 
 | Test set | Pixels | Raw | DD | Exp | Exp − DD (95% CI) | Exp − Raw (95% CI) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -53,13 +74,63 @@ Raw, DD and Exp show mean Macro-F1 (%) across five classifiers with five seeds e
 | B416 | 224 | 71.25 | 57.28 | 75.83 | +18.55 [15.75, 21.28] | +4.58 [3.21, 5.99] |
 | B416 | 448 | 73.30 | 55.47 | 78.37 | +22.90 [19.69, 26.13] | +5.08 [3.41, 6.82] |
 
-We computed paired 95% confidence intervals using 10,000 bootstrap draws over 115 scenes on A and 376 events on B.
+Raw, DD and Exp are mean Macro-F1 scores (%). We averaged five seeds within each classifier, then averaged the five classifiers equally. Differences use unrounded scores and are in percentage points. Intervals reflect uncertainty from sampling scenes or events with the trained models held fixed.
 
-[Interval plot](figures/02_paired_contrasts.png) · [Scores](results/tables/metrics.csv) · [Confidence intervals](results/tables/intervals.csv)
+In a separate 224 px check, merging potentially related events left 369 groups. The 95% interval for Exp minus DD on B was **15.76 to 21.34 points**, close to the main interval of **15.75 to 21.28**.
+
+[Scores](results/tables/metrics.csv) · [Paired intervals](results/tables/intervals.csv) · [Interval plot](figures/02_paired_contrasts.png) · [Merged events](results/tables/merged_events_224.csv)
 
 </details>
 
-## Run the checks
+**Could full images catch up at higher resolution?** At 448 px, Raw and Exp scored similarly on A (90.07% vs. 89.64%). On B, Exp still led Raw by **5.08 percentage points**.
+
+## Why might a wider crop help?
+
+**Masking either region reduced performance.** We trained separate classifiers on the same expanded canvas at 224 px. On B, mean Macro-F1 was **65.76% with only the box interior visible**, **56.57% with only the surrounding area visible** and **75.83% with both**.
+
+<details>
+<summary>See the fixed-canvas masking controls and their results</summary>
+
+For DD, we resize the selected GLIP-T crop to fill the input. The inside-only control keeps the pixels inside the box at their original position and scale within Exp. The outside-only control keeps the complementary region. Both replace the hidden area with the same constant color before resizing.
+
+![B0239 and B0042 with only the interior visible, only the surrounding area visible and the unmasked expanded crop.](figures/readme_masking.png)
+
+B0239 and B0042 illustrate the three inputs. The table summarizes all test images in each dataset. [Image credits](figures/README_image_credits.md)
+
+| Test set | Inside only | Outside only | Exp | Exp − Inside (95% CI) | Exp − Outside (95% CI) |
+|---|---:|---:|---:|---:|---:|
+| A test | 80.48 | 71.27 | 88.25 | +7.77 [5.16, 10.86] | +16.98 [12.00, 22.52] |
+| B416 | 65.76 | 56.57 | 75.83 | +10.06 [8.12, 11.98] | +19.25 [15.87, 22.66] |
+
+Scores are mean Macro-F1 (%) at 224 px. Differences use unrounded scores and are in percentage points with paired 95% scene or event bootstrap intervals. The unmasked crop outperformed both controls. The comparison supports a role for information from both regions but does not identify the particular cues the classifiers used.
+
+[Masking results](results/tables/masking_comparisons.csv) · [Input construction](forklift/views.py)
+
+</details>
+
+**Did visibly truncated forklifts benefit more?** We expected a larger gain when DD cut off part of the forklift. The audit found no clear difference between groups. Even on the 273 external images where the box covered most of the forklift, Exp gained **18.74 points** over DD at 224 px.
+
+<details>
+<summary>What the localization and coverage checks can tell us</summary>
+
+The main evaluation includes all 416 external images. Restricting the analysis to 407 adequately localized forklifts changed the 224 px gain from 18.55 to 18.81 points.
+
+The coverage audit judged visible forklift structure. It did not label every clue about the load. The last column compares the gain from expansion between the two coverage groups.
+
+| Test set | Substantially covered | Clearly truncated | Truncated − covered (95% CI) |
+|---|---:|---:|---:|
+| A test | +5.02 | +6.70 | +1.68 [−4.12, 7.65] |
+| B407 | +18.74 | +20.51 | +1.78 [−3.08, 6.91] |
+
+All values are Exp minus DD in percentage points, or differences between those gains. The paired 95% intervals here use image resampling. Both intervals include zero, leaving the size and direction of the group difference uncertain. Inter-rater agreement has not been measured.
+
+[Audit results](results/tables/diagnostics_224.csv) · [Group scores](results/tables/subgroup_profiles_224.csv)
+
+</details>
+
+## Reproducibility
+
+### Run the checks
 
 Use Python 3.11 from the repository root. The first command runs offline with the standard library. It checks the [18 table digests](results/SHA256SUMS.txt), reconstructs confusion counts and Macro-F1 for 300 scores, and checks the model averages, 392 interval centers and supporting contrasts. The interval endpoints in this check come from the archive.
 
@@ -79,7 +150,7 @@ python3 -B scripts/plot_results.py "$NEW_FIGURES"
 python3 -B -m unittest discover -s tests -v
 ```
 
-## What you can reproduce
+### What you can reproduce
 
 | Available inputs | Commands and scope |
 |---|---|
@@ -93,7 +164,7 @@ The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and samplin
 
 The initial five-detector screen evaluated 878 candidate images for Dataset A. GLIP-T produced 834 eligible matches at IoU ≥ 0.50. After 38 exclusions from 454 photographs, the primary external evaluation (B416) retained 416 images, including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
 
-The expansion per side was chosen on A validation from 20 ratios. The selected ratio of 0.50 doubles nominal width and height before clipping. The same ratio was used at 224 and 448 pixels. The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. Each view and resolution used a separate fit. All 150 fits were evaluated on both test cohorts. Fifty additional fits examined complementary masks at 224 pixels.
+The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. Each view and resolution used a separate fit. All 150 fits were evaluated on both test cohorts. Fifty additional fits examined complementary masks at 224 pixels.
 
 ## Scope and interpretation
 
