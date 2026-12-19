@@ -30,20 +30,34 @@ How much of an image should a classifier see after a detector locates a forklift
 
 Each triplet shows the full image, the GLIP-T detection crop and the expanded crop (α = 0.50 per side). In A0616 the expansion brings the crate back into view. In B0042 it reveals the empty forks. The labels show the ground truth. [Image credits](figures/README_image_credits.md)
 
-## What changed with resolution?
+## What did we find?
 
-Exp improved mean Macro-F1 over DD at both resolutions. Against Raw, the result depended on the cohort. At 448 pixels, Exp was 0.42 percentage points below Raw on A test (95% paired interval −1.98 to +1.10) and 5.08 points above Raw on B416 (+3.41 to +6.82).
+**Expanding the detection box improved mean Macro-F1 on both test sets at both resolutions.** On Dataset B, the gain over tight crops was **18.55 percentage points at 224 px** and **22.90 points at 448 px**.
 
-| Cohort | Pixels | Raw (%) | DD (%) | Exp (%) | Exp − DD (pp) | Exp − Raw (pp) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/readme_macro_f1_dark.png">
+  <img src="figures/readme_macro_f1.png" alt="Mean Macro-F1 for full images, tight crops and expanded crops at 224 and 448 px. Tight crops scored lowest in all four comparisons. Expanded crops scored highest in three. The table below gives all scores.">
+</picture>
+
+At 224 px, expanded crops also scored higher than full images on both test sets. At 448 px, **full images caught up on Dataset A** (90.07% for Raw vs. 89.64% for Exp), while **Exp still led Raw by 5.08 percentage points on Dataset B**.
+
+<details>
+<summary>View scores and paired 95% confidence intervals</summary>
+
+Raw, DD and Exp show mean Macro-F1 (%) across five classifiers with five seeds each. Differences use unrounded scores and are in percentage points.
+
+| Test set | Pixels | Raw | DD | Exp | Exp − DD (95% CI) | Exp − Raw (95% CI) |
 |---|---:|---:|---:|---:|---:|---:|
-| A test | 224 | 84.93 | 82.35 | 88.25 | +5.89 | +3.32 |
-| A test | 448 | 90.07 | 81.76 | 89.64 | +7.88 | −0.42 |
-| B416 | 224 | 71.25 | 57.28 | 75.83 | +18.55 | +4.58 |
-| B416 | 448 | 73.30 | 55.47 | 78.37 | +22.90 | +5.08 |
+| A test | 224 | 84.93 | 82.35 | 88.25 | +5.89 [3.29, 8.86] | +3.32 [1.53, 5.21] |
+| A test | 448 | 90.07 | 81.76 | 89.64 | +7.88 [4.15, 11.90] | −0.42 [−1.98, 1.10] |
+| B416 | 224 | 71.25 | 57.28 | 75.83 | +18.55 [15.75, 21.28] | +4.58 [3.21, 5.99] |
+| B416 | 448 | 73.30 | 55.47 | 78.37 | +22.90 [19.69, 26.13] | +5.08 [3.41, 6.82] |
 
-![Paired Macro-F1 differences with 95% scene or event bootstrap intervals](figures/02_paired_contrasts.png)
+We computed paired 95% confidence intervals using 10,000 bootstrap draws over 115 scenes on A and 376 events on B.
 
-Differences use unrounded scores. The two panels have different horizontal scales. All test comparisons use the same five classifiers and five seeds.
+[Interval plot](figures/02_paired_contrasts.png) · [Scores](results/tables/metrics.csv) · [Confidence intervals](results/tables/intervals.csv)
+
+</details>
 
 ## Run the checks
 
