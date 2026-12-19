@@ -26,6 +26,10 @@ Download every image part for the chosen dataset. See [extraction and usage](EXP
 
 How much of an image should a classifier see after a detector locates a forklift? This study compares the original image (**Raw**), the selected detector box (**DD**) and the same box expanded on all four sides (**Exp**).
 
+[![Eight forklifts from Dataset A and Dataset B. Loaded examples appear on the left and empty examples on the right. Each triplet shows Raw, DD and Exp.](figures/Forklift_README_4plus4.jpg)](figures/Forklift_README_4plus4.jpg)
+
+Each triplet shows the full image, the GLIP-T detection crop and the expanded crop (α = 0.50 per side). In A0616 the expansion brings the crate back into view. In B0042 it reveals the empty forks. The labels show the ground truth. [Image credits](figures/README_image_credits.md)
+
 ## What changed with resolution?
 
 Exp improved mean Macro-F1 over DD at both resolutions. Against Raw, the result depended on the cohort. At 448 pixels, Exp was 0.42 percentage points below Raw on A test (95% paired interval −1.98 to +1.10) and 5.08 points above Raw on B416 (+3.41 to +6.82).
