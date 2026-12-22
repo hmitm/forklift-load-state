@@ -1,4 +1,4 @@
-"""Rebuild the four manuscript figures in a NEW output directory using the frozen tables."""
+"""Rebuild the five results figures in a NEW output directory using the frozen tables."""
 import argparse
 import csv
 import itertools
@@ -117,3 +117,45 @@ fig.legend([Line2D([0],[0],color=c,marker=m,lw=0,markersize=7) for c,m in [(teal
 fig.text(.12,.913,'B416    /    Class recall',weight='bold',fontsize=11.2)
 fig.text(.55,.038,'Mean recall across the five classifiers (%)',ha='center',color=muted,fontsize=10.5)
 finish(fig,'04_class_recall')
+
+# DD to Exp at inference, keeping the training recipe and fitted weights fixed.
+from matplotlib.patches import Patch
+
+changes = {}
+for table in ("contrasts", "posthoc"):
+    with (base / "crossed" / (table + ".csv")).open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["scope"] == fp:
+                changes[row["split"], row["resolution"], row["contrast"]] = [
+                    float(row[k]) for k in ("estimate_pp", "low95", "high95")]
+
+series = [
+    ("DE-DD", "Trained on DD", "#bf521d", "#a83f12", None),
+    ("EE-ED", "Trained on Exp", "#087b73", "#00635b", None),
+    ("RE-RD", "Trained on Raw", "#bed1e6", "#2a5584", "//"),
+]
+fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.15), sharey=True)
+fig.subplots_adjust(left=.088, right=.981, bottom=.118, top=.754, wspace=.09)
+for ax, (split, title) in zip(axes, [("A_test", "Dataset A  ·  Internal test"),
+                                     ("B416", "Dataset B  ·  External test")]):
+    ax.set(xlim=(-.49, 1.49), ylim=(-12.8, 14.5), xticks=[0, 1],
+           xticklabels=["224 px", "448 px"], yticks=[-10, -5, 0, 5, 10])
+    ax.set_title(title, weight="bold", fontsize=12.2, pad=10)
+    ax.tick_params(axis="x", pad=7, labelcolor=ink)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color=line, lw=.8)
+    ax.axhline(0, color=ink, lw=1)
+    for k, (contrast, _, fill, edge, stripe) in enumerate(series):
+        for j, size in enumerate(sizes):
+            v, lo, hi = changes[split, size, contrast]
+            x = j + (k - 1) * .285
+            ax.bar(x, v, width=.222, facecolor=fill, edgecolor=edge, linewidth=.55, hatch=stripe)
+            ax.errorbar(x, v, yerr=[[v-lo], [hi-v]], color="#263949", fmt="none", lw=1.2, capsize=4)
+            ax.annotate(sign(v), (x, hi if v > 0 else lo), xytext=(0, 4 if v > 0 else -4),
+                        textcoords="offset points", ha="center", va="bottom" if v > 0 else "top",
+                        fontsize=10.2, fontweight="bold", color=edge)
+axes[0].set_ylabel("Change in mean Macro-F1 (pp)", color=ink, labelpad=9)
+fig.legend(handles=[Patch(facecolor=fc, edgecolor=ec, label=label, hatch=pat, lw=.6)
+                    for _, label, fc, ec, pat in series], ncol=3, loc="upper center",
+           bbox_to_anchor=(.53, .995), frameon=False, handlelength=1.65, handletextpad=.64)
+finish(fig, "05_inference_switch")

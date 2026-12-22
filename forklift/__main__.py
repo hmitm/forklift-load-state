@@ -37,10 +37,14 @@ def parser():
     for sub in (paired, replay):
         sub.add_argument("--records", required=True, type=Path, help="Directory of input CSVs")
         sub.add_argument("--draws", type=Path, help="Optional archive of paired multiplicities in NPZ format")
+    crossed = command("crossed", "Rebuild the training and inference view comparisons.")
+    crossed.add_argument("--records", type=Path, required=True, help="Checkpoint list and predictions")
+    verify(crossed)
     images(command("views", "Write one unresized view per supplied image."))
     train = command("train", "Fit one classifier on A training and select on A validation using CUDA.")
     train.add_argument("--sha256", required=True, help="Expected SHA-256 of the initialization weights")
     infer = command("infer", "Evaluate one selected classifier on A test and B416 using CUDA.")
+    infer.add_argument("--test-view", choices=VIEWS, help="Evaluation input only, defaults to --view")
     infer.add_argument("--selection", required=True, type=Path, help="Selection JSON binding this fit to its weights")
     for sub in (train, infer):
         images(sub)
@@ -70,6 +74,9 @@ def execute(args):
     elif args.command == "replay":
         from .replay import replay
         replay(args.records, fresh(args.output, args.records), args.draws)
+    elif args.command == "crossed":
+        from .crossed import analyze
+        analyze(args.records, fresh(args.output, args.records), args.verify)
     elif args.command == "views":
         from .views import export_views
         export_views(args.cases, args.images, args.view, fresh(args.output, args.images))

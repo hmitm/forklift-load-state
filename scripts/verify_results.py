@@ -45,7 +45,7 @@ def test_manifest():
         require(hashlib.sha256(path.read_bytes()).hexdigest() == digest, 'Checksum ' + rel)
         checks['files'] += 1
     actual = {p.relative_to(root).as_posix() for p in root.rglob('*.csv')}
-    require(listed == actual and len(actual) == 18, 'Expected the 18 frozen CSVs')
+    require(listed == actual and len(actual) == 24, 'Expected the 24 frozen CSVs')
 
 test_manifest()
 models = ['efficientnet_v2_s','resnet50','densenet121','regnet_y_8gf','fastvit_sa24']
@@ -163,6 +163,105 @@ for d in cohorts:
                 close(change, row[label], 'class trade-offs')
 for x in intervals.values():
     require(float(x['low95']) <= float(x['high95']), 'Invalid bounds')
+
+
+def verify_crossed():
+    """Rebuild scores and paired differences from the public per-fit rows."""
+    grid = index('crossed/runs', 'split architecture seed resolution train_view test_view')
+    matrices = index('crossed/matrices', 'split resolution scope train_view test_view')
+    effects = index('crossed/contrasts', 'split resolution scope contrast')
+    extra = index('crossed/posthoc', 'split resolution scope contrast')
+    changes = index('crossed/transitions', 'split resolution scope true_class direction')
+    subsets = index('crossed/subsets', 'split resolution scope subset')
+    groups = {**{m: [m] for m in models}, 'fixed_five': models}
+    regions = dict(zip(('raw', 'dd', 'exp050'), views))
+    fields = ('macro_f1_pct', 'loaded_recall_pct', 'empty_recall_pct', 'auroc')
+    require(set(grid) == set(product(cohorts, models, seeds, pixels, regions, regions)),
+            'Incomplete training by inference grid')
+    for (d, m, s, z, train, test), row in grid.items():
+        pos, neg = cohorts[d]
+        tp = round(float(row[fields[1]]) * pos / 100)
+        tn = round(float(row[fields[2]]) * neg / 100)
+        require(0 <= tp <= pos and 0 <= tn <= neg and 0 <= float(row['auroc']) <= 1,
+                'Invalid crossed score')
+        close(score(pos, neg, tp, tn), row[fields[0]], 'crossed Macro-F1')
+        close(100 * tp / pos, row[fields[1]], 'crossed recall')
+        close(100 * tn / neg, row[fields[2]], 'crossed recall')
+        if train == test:
+            for field in fields:
+                close(row[field], runs[d, m, s, z, regions[train]][field], 'matched scores')
+
+    def verify_difference(row, xs):
+        close(fmean(xs), row['estimate_pp'], 'crossed contrasts')
+        require(float(row['low95']) <= float(row['high95']), 'Inverted interval')
+        for name, count in [('positive', sum(x > 0 for x in xs)),
+                            ('negative', sum(x < 0 for x in xs)), ('tied', xs.count(0))]:
+            close(count, row[name], 'paired directions')
+
+    for d, g in product(cohorts, groups):
+        fits = list(product(groups[g], seeds))
+        interactions = {}
+        for z in pixels:
+            values = {}
+            for a, b in product(regions, regions):
+                rows = [grid[d, m, s, z, a, b] for m, s in fits]
+                cell = matrices.pop((d, z, g, a, b))
+                for field in fields:
+                    close(fmean(float(r[field]) for r in rows), cell[field], 'matrix means')
+                    prefix = '' if field == fields[0] else field + '_'
+                    require(float(cell[prefix+'low95']) <= float(cell[prefix+'high95']),
+                            'Invalid matrix interval')
+                if a == b:
+                    reference = intervals[d, g, 'cluster', regions[a]+z]
+                    for limit in ('low95', 'high95'):
+                        close(cell[limit], reference[limit], 'matched interval endpoints')
+                values[(a[0]+b[0]).upper()] = [float(r[fields[0]]) for r in rows]
+            for key in ('DE-DD', 'EE-DE', 'EE-ED', 'ED-DD', 'ER-RR', 'EE-ER',
+                        'RE-RR', 'EE-DD', 'EE-RR', 'RE-RD'):
+                a, b = key.split('-')
+                values[key] = [x-y for x, y in zip(values[a], values[b])]
+                collection = extra if key == 'RE-RD' else effects
+                row = collection.pop((d, z, g, key))
+                verify_difference(row, values[key])
+                if key in ('EE-DD', 'EE-RR'):
+                    comp = 'DD' if key == 'EE-DD' else 'Raw'
+                    reference = intervals[d, g, 'cluster', f'Exp{z}-{comp}{z}']
+                    for limit in ('low95', 'high95'):
+                        close(row[limit], reference[limit], 'matched interval endpoints')
+            interactions[z] = [x-y for x, y in zip(values['EE-ED'], values['DE-DD'])]
+            verify_difference(effects.pop((d, z, g, 'interaction')), interactions[z])
+            for label, n in zip(('loaded', 'empty'), cohorts[d]):
+                corrected, introduced = [changes.pop((d, z, g, label, direction))
+                                         for direction in ('corrected', 'introduced')]
+                for row in (corrected, introduced):
+                    close(n * len(fits), row['opportunities'], 'class decisions')
+                    require(0 <= int(row['affected_images']) <= min(n, int(row['flips']))
+                            and int(row['flips']) <= int(row['affected_images']) * len(fits),
+                            'Invalid number of affected images')
+                field = label + '_recall_pct'
+                net = sum(round(n * float(grid[d,m,s,z,'dd','exp050'][field]) / 100)
+                          - round(n * float(grid[d,m,s,z,'dd','dd'][field]) / 100) for m,s in fits)
+                close(net, int(corrected['flips']) - int(introduced['flips']), 'net changes')
+            parts = [subsets.pop((d, z, g, key)) for key in ('identical', 'nonidentical')]
+            for field, n in zip(('loaded', 'empty'), cohorts[d]):
+                close(sum(int(r[field]) for r in parts), n, 'subset counts')
+            for row in parts:
+                close(int(row['loaded']) + int(row['empty']), row['n'], 'subset totals')
+                for code in ('RE', 'ER', 'EE'):
+                    close(float(row[code+'_macro_f1_pct']) - float(row['RR_macro_f1_pct']),
+                          row[code+'-RR'], 'subset differences')
+            close(parts[0]['n'], 58 if d == 'A_test' else 174, 'identical inputs')
+            for train in ('R', 'E'):
+                for field in fields[:3]:
+                    close(parts[0][train+'R_'+field], parts[0][train+'E_'+field], 'same inputs')
+        if g == 'fixed_five':
+            verify_difference(extra.pop((d, '448-224', g, 'interaction_change')),
+                              [x-y for x, y in zip(interactions['448'], interactions['224'])])
+    require(not any((matrices, effects, extra, changes, subsets)), 'Unexpected crossed rows')
+    print('PASS. Verified 900 crossed scores, including all 300 matched scores.')
+
+
+verify_crossed()
 print('PASS. Verified aggregate results for 150 fits on both test cohorts.')
 for d in cohorts:
     print(d, 'Exp-DD at 224 and 448, Exp-Raw at 224 and 448, change in Exp-Raw (pp)')

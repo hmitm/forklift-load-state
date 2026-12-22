@@ -56,6 +56,46 @@ Macro-F1 averages the F1 scores of the empty and loaded classes. AUROC ranks the
 
 ![Change in the expansion advantage over Raw by architecture](figures/03_resolution_by_architecture.png)
 
+## Crossed training and inference views
+
+The original comparison changed the training and test crops together. The follow-up asks what happens if we change only the test crop of an existing classifier. Each of the 150 checkpoints selected on A validation received three views at its training resolution. We kept GLIP-T boxes, α = 0.50, preprocessing, weights and the decision rule fixed. The follow-up reused the same A test and B416 images.
+
+The grid contains 450 combinations of checkpoint and inference view and 900 test scores. Of 243,450 image predictions, 81,150 used the training view and 162,300 used a different view. The matched cells reproduced the original 300 scores. The separately trained masking controls do not enter this grid.
+
+### Reading the comparisons
+
+The first letter identifies the training view and the second identifies the inference view. R denotes Raw, D denotes DD and E denotes Exp. For example, DE evaluates a DD-trained classifier on Exp. In the [matrices](results/crossed/matrices.csv), each row of a 3 × 3 grid holds the weights fixed and each column holds the inference view fixed.
+
+| Test set | Pixels | DD training, DE − DD | Exp training, EE − ED | Raw training, RE − RD | Interaction |
+|---|---:|---:|---:|---:|---:|
+| A test | 224 | −6.46 [−10.07, −3.00] | +5.67 [3.07, 8.52] | +5.70 [2.60, 8.95] | +12.13 [8.70, 15.87] |
+| A test | 448 | −5.59 [−9.34, −2.03] | +6.36 [3.53, 9.43] | +8.61 [5.43, 12.17] | +11.95 [8.72, 15.57] |
+| B416 | 224 | −3.84 [−5.52, −2.13] | +3.89 [1.96, 5.83] | +2.14 [0.23, 4.07] | +7.73 [5.83, 9.78] |
+| B416 | 448 | −4.86 [−6.56, −3.15] | +7.55 [5.45, 9.71] | +8.41 [6.09, 10.71] | +12.41 [10.40, 14.44] |
+
+Values are mean changes in Macro-F1 in percentage points with paired 95% cluster bootstrap intervals. For each training view, we subtract the score on DD from the score on Exp before rounding. The interaction is (EE − ED) − (DE − DD). We compute each contrast within each of the same 10,000 draws used for the matched comparisons. Counts of increases, ties and decreases describe paired fits sharing the same evaluation images.
+
+The main follow-up contrast was DE − DD. We added RE − RD and the change in interaction with resolution after the initial analysis. Subtracting the 224 px interaction from the 448 px interaction within each draw gave −0.18 points on A [−3.09, 2.73] and +4.68 on B416 [2.62, 6.76].
+
+**Why the distinction matters.** At 448 px on B416, EE exceeded DD by 22.90 points. Changing the inference crop first cost 4.86 points. Switching to the Exp-trained classifier on that same input then added 27.76 points. In the opposite order, changing the trained classifier added 15.35 points and changing the crop added 7.55. Both comparisons connect the same endpoints.
+
+**Which errors changed?** For DD-trained models at 448 px on B416, expanding the input corrected 285 loaded decisions and introduced 897 errors across 6,200 loaded decisions. It corrected 414 empty decisions and introduced 175 errors across 4,200 empty decisions. Each image contributes 25 decisions. The transition table also counts distinct affected images within each direction.
+
+**When Exp is the full frame.** Clipping gives identical Raw and Exp inputs on 58 A test and 174 B416 images. For every fixed checkpoint, the predicted class agreed across those two inputs in all 34,800 checks. Classifiers trained on different views can still produce different predictions on identical pixels.
+
+### Crossed results
+
+| Public file | Rows | Contents |
+|---|---:|---|
+| [runs.csv](results/crossed/runs.csv) | 900 | Scores by classifier, seed, training view, inference view, resolution and test set |
+| [matrices.csv](results/crossed/matrices.csv) | 216 | All nine cells for each architecture and the fixed five, with paired-draw intervals for four metrics |
+| [contrasts.csv](results/crossed/contrasts.csv) | 240 | Ten contrasts per setting and scope, including the interaction and matched references |
+| [posthoc.csv](results/crossed/posthoc.csv) | 26 | RE − RD by scope and the change in the panel interaction between resolutions |
+| [transitions.csv](results/crossed/transitions.csv) | 96 | Corrected and introduced errors by true class when DD-trained models switch from DD to Exp |
+| [subsets.csv](results/crossed/subsets.csv) | 48 | Raw and Exp comparisons with identical or different inference regions |
+
+Filter on `scope=fixed_five` for panel results. The view names are `raw`, `dd` and `exp050`. Macro-F1 and recalls are percentages. AUROC uses the unit scale. In the matrix table, `low95` and `high95` refer to Macro-F1. Other limits carry the metric name. In a contrast, DD denotes training and testing on the Default Detector crop.
+
 ## Diagnostic analyses
 
 The 224-pixel analysis includes coverage, localization, same-input cases and masking. The 407 adequate external localizations comprise 273 substantially covered and 134 clearly truncated examples. The change in Exp minus DD after restricting to adequate localizations is +0.26 pp with a paired image interval of −0.37 to +1.04. The nine inadequate cases remain in the main evaluation. Coverage refers to visible mechanical structure. Second-rater agreement has not been estimated.
@@ -127,11 +167,28 @@ python3 -B -m forklift replay --records "$RECORDS" --draws "$RECORDS/draws.npz" 
 
 [Validation](forklift/validation.py) writes `validation_sweep.csv`. [Paired analysis](forklift/paired.py) writes `runs.csv`, `metrics.csv`, `seeds.csv` and `intervals.csv`. Use `--verify` to compare against frozen tables. [Replay](forklift/replay.py) requires all five CSVs and always verifies the results. It runs the [diagnostics](forklift/diagnostics.py) and a [second calculation](forklift/independent.py) using direct draws of group confusion counts, rank-based AUROC and interpolated order statistics. Outputs include `paired/`, the validation curve, masking, transition, merged-event and diagnostic tables, and `checks.json`. The numerical tolerance is 10⁻⁹ in the stored units.
 
+### Crossed analysis from saved predictions
+
+The [crossed analysis](forklift/crossed.py) runs on a CPU with the analysis dependencies. Supply the full checkpoint roster and individual predictions in a private directory `CROSS`. The [public verifier](scripts/verify_results.py) needs neither file. It recomputes the cell means, direction counts and contrasts and checks the matched scores and limits against the original tables. Recomputing interval endpoints from scratch requires the private records.
+
+| File in `CROSS` | Required columns |
+|---|---|
+| `checkpoints.csv` | `checkpoint_id,architecture,seed,resolution,train_view,sha256` with one unique ID and weight digest per fit |
+| `predictions.csv.gz` | `split,image_id,architecture,seed,resolution,train_view,test_view,cluster_id,label,prediction,logit_empty,logit_loaded,checkpoint_id,identical` with one row per image, fit and test view |
+
+Use the original scene and event ordering for `cluster_id`. Encode loaded as 1 and empty as 0. Set `identical` to `True` if the clipped Exp bounds equal the full frame, otherwise `False`. The analysis joins by ID and reconstructs shared cluster draws. It rejects duplicate or missing cells, changed case metadata and inconsistent decisions.
+
+```sh
+python3 -B -m forklift crossed --records "$CROSS" --output "$NEW/crossed" --verify
+```
+
+The command writes six aggregate CSVs to a new directory. The optional `--verify` checks every field against [results/crossed](results/crossed/) with an absolute numerical tolerance of 10⁻⁹. Keep the two input files private.
+
 ### Pairing and interval provenance
 
 [Sampling plans](forklift/plans.py) use PCG64 with signed 32-bit draws, sorted IDs and sorted group names. Let `j` be 0 for A test and 1 for B416. The image seeds are `[20261005, j]`. Cluster seeds are `2026092403` for A and `[20261004, 0]` for B416. A repeated group repeats every member, so the image count in a cluster draw can vary. Calculate each fit's score within the draw, then average scores and take paired contrasts before computing linear 2.5th and 97.5th percentiles.
 
-Both analysis commands can reconstruct the draws. Omit `--draws` if no archive is available. To check a saved NPZ, provide `A_test_ids` and `B416_ids` as one-dimensional string arrays. For each split use the same prefix followed by `_image` and `_cluster` for integer multiplicity matrices of shape (10000, number of images), with columns aligned to those IDs. Both must equal the reconstructed plans. Object arrays are unsupported.
+The `paired` and `replay` commands can reconstruct the draws. Omit `--draws` if no archive is available. To check a saved NPZ, provide `A_test_ids` and `B416_ids` as one-dimensional string arrays. For each split use the same prefix followed by `_image` and `_cluster` for integer multiplicity matrices of shape (10000, number of images), with columns aligned to those IDs. Both must equal the reconstructed plans. Object arrays are unsupported.
 
 For coverage, use four children of `SeedSequence([20261002, j])`. Children 1 and 2 sample the covered and truncated subsets. Child 3 samples B407 directly. The paired change from B416 to B407 uses child 0 of the Round 2 external stream and restricts each full draw to adequate cases, retaining multiplicities. Matching and nonmatching inputs use `[20261003, j, 0]` and `[20261003, j, 1]`. Merged events use `[20261004, 1]`.
 
@@ -159,4 +216,21 @@ python3 -B -m forklift infer --cases "$RECORDS/test.csv" --images "$IMAGES" \
   --selection "$SELECTION_JSON" --output "$NEW/evaluation"
 ```
 
-[Transforms and metrics](forklift/training_core.py) use a 0.5 horizontal flip probability and color jitter during training. The scheduler halves the learning rate after a plateau with patience 3 and a minimum of 10⁻⁷. Training allows up to 50 epochs with a minimum of eight and early stopping after ten epochs without improvement. [Activation recomputation](forklift/memory_mode.py) applies at 448 pixels to all architectures except ResNet-50. Training writes `best.pt`, `selection.json`, epoch metrics and selected validation predictions. Inference writes `predictions.csv` for one fit. Combine files under one header by panel, keeping the 50 control fits separate. The [tests](tests/test_study.py) check geometry, ordering, pairing, completeness and other invariants without a trained model.
+[Transforms and metrics](forklift/training_core.py) use a 0.5 horizontal flip probability and color jitter during training. The scheduler halves the learning rate after a plateau with patience 3 and a minimum of 10⁻⁷. Training allows up to 50 epochs with a minimum of eight and early stopping after ten epochs without improvement. [Activation recomputation](forklift/memory_mode.py) applies at 448 pixels to all architectures except ResNet-50. Training writes `best.pt`, `selection.json`, epoch metrics and selected validation predictions. By default, inference uses the training view and writes `predictions.csv` for one fit. Combine files under one header by panel, keeping the 50 control fits separate. The [tests](tests/test_study.py) check geometry, ordering, pairing, completeness and other invariants without a trained model.
+
+### Changing the inference view
+
+The optional `--test-view` changes the crop shown to the classifier. Keep `--view` equal to the training view in the selection JSON. For example, use the DD checkpoint and its selection file for all three evaluations below.
+
+```sh
+for crop in raw dd exp050; do
+  python3 -B -m forklift infer --cases "$RECORDS/test.csv" --images "$IMAGES" \
+    --model resnet50 --seed 1009 --view dd --test-view "$crop" --size 448 \
+    --weights "$DD_WEIGHTS" --selection "$DD_SELECTION_JSON" \
+    --output "$NEW/resnet50_1009_dd_448_$crop"
+done
+```
+
+When the option is present, inference writes both view names, cluster IDs and the same-input flag in `predictions.csv`, plus a one-row `checkpoints.csv`. The selection check always uses the training recipe and the digest of the supplied weights. Crossed evaluation accepts Raw, DD and Exp only.
+
+For a complete panel, repeat for each selected classifier, with one new output directory per combination. Concatenate the prediction files under one header and gzip the result. Combine the checkpoint files under one header, retaining one row per identical triplet of checkpoint records. The resulting inputs for [crossed analysis](#crossed-analysis-from-saved-predictions) contain 243,450 predictions and 150 checkpoint rows. Keep them separate from the matched and masking exports.

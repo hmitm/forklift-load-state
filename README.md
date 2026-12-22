@@ -16,7 +16,7 @@ Comparing the crops with the original images, we noticed a recurring pattern. DD
 
 In **A0616**, Exp brings the crate back into view. In **B0042**, it reveals the empty forks. Each triplet shows Raw, DD and Exp. The labels give the ground truth. [Image credits](figures/README_image_credits.md)
 
-**How far should we expand the box?** We compared 20 margins using only Dataset A’s validation set. **α = 0.50 per side** ranked first. With that margin fixed, Exp reached **88.25%** mean Macro-F1 on Dataset A’s test set at 224 px.
+**How far should we expand the box?** We compared 20 margins using only Dataset A’s validation set. **α = 0.50 per side** ranked first. With that margin fixed, mean Macro-F1 reached **88.25%** on Dataset A’s test set at 224 px when we trained and tested on Exp. [Would changing only the inference crop give the same benefit?](#does-a-wider-crop-help-an-existing-classifier)
 
 <details>
 <summary>How we chose the margin on Dataset A</summary>
@@ -33,7 +33,7 @@ We repeated the ranking on the same validation images using the five seeds from 
 
 ## What did we find?
 
-**The gain carried over to an external dataset without retuning.** We trained the classifiers and selected checkpoints on A. We applied those checkpoints to **Dataset B**, a separate collection of 416 DVIDS photographs, with the decision threshold and crop margin (α = 0.50) unchanged.
+**The gain carried over to an external dataset without retuning.** In this comparison, training and inference used the same view. We trained the classifiers and selected checkpoints on A. We applied those checkpoints to **Dataset B**, a separate collection of 416 DVIDS photographs, with the decision threshold and crop margin (α = 0.50) unchanged.
 
 At 224 px on B, mean Macro-F1 was **71.25% for Raw, 57.28% for DD and 75.83% for Exp**.
 
@@ -65,6 +65,36 @@ In a separate 224 px check, merging potentially related events left 369 groups. 
 </details>
 
 **Could full images catch up at higher resolution?** At 448 px, Raw and Exp scored similarly on A (90.07% vs. 89.64%). On B, Exp still led Raw by **5.08 percentage points**.
+
+## Does a wider crop help an existing classifier?
+
+**The answer depended on how the classifier was trained.** We kept each of the 150 selected classifiers fixed and evaluated it on Raw, DD and Exp at its original resolution. No classifier was retrained for this follow-up.
+
+On **Dataset B at 448 px**, switching the input from DD to Exp lowered mean Macro-F1 from **55.47% to 50.61%** for classifiers trained on DD. The same switch raised it from **70.82% to 78.37%** for classifiers trained on Exp. After averaging over seeds, we saw this reversal for every architecture on both test sets at both resolutions.
+
+![Changing only the inference crop from DD to Exp lowered mean Macro-F1 for DD-trained classifiers and raised it for Exp-trained and Raw-trained classifiers on both test sets at both resolutions.](figures/05_inference_switch.png)
+
+Each bar shows the change in Macro-F1 in percentage points with weights fixed. Whiskers show paired 95% intervals over scenes or events. The hatched bars show the post hoc comparison for Raw-trained classifiers.
+
+<details>
+<summary>Compare all nine training and inference combinations</summary>
+
+For each test set and resolution, read across a row to change the input while keeping the weights fixed. Read down a column to compare independently trained classifiers on the same test inputs. **Bold** marks matching views. Scores are mean Macro-F1 (%).
+
+| Test set | Trained on | Raw 224 | DD 224 | Exp 224 | Raw 448 | DD 448 | Exp 448 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A test | Raw | **84.93** | 80.06 | 85.76 | **90.07** | 81.39 | 90.01 |
+| A test | DD | 75.31 | **82.35** | 75.90 | 72.46 | **81.76** | 76.16 |
+| A test | Exp | 87.61 | 82.58 | **88.25** | 90.39 | 83.29 | **89.64** |
+| B416 | Raw | **71.25** | 70.69 | 72.84 | **73.30** | 67.21 | 75.63 |
+| B416 | DD | 52.94 | **57.28** | 53.43 | 48.89 | **55.47** | 50.61 |
+| B416 | Exp | 73.96 | 71.94 | **75.83** | 76.64 | 70.82 | **78.37** |
+
+At 448 px on B416, 24 of 25 DD-trained classifiers scored lower after the switch, while all 25 Exp-trained classifiers scored higher. The difference between the two changes was **12.41 points** (95% CI 10.40 to 14.44). All differences use unrounded values.
+
+</details>
+
+[Crossed evaluation](EXPERIMENTS.md#crossed-training-and-inference-views) · [All scores](results/crossed/matrices.csv) · [Paired changes](results/crossed/contrasts.csv) · [Additional comparisons](results/crossed/posthoc.csv)
 
 ## Why might a wider crop help?
 
@@ -136,14 +166,14 @@ Download every image part for the chosen dataset. See [extraction and usage](EXP
 
 ### Run the checks
 
-Use Python 3.11 from the repository root. The first command runs offline with the standard library. It checks the [18 table digests](results/SHA256SUMS.txt), reconstructs confusion counts and Macro-F1 for 300 scores, and checks the model averages, 392 interval centers and supporting contrasts. The interval endpoints in this check come from the archive.
+Use Python 3.11 from the repository root. The first command runs offline with the standard library. It checks the [24 table digests](results/SHA256SUMS.txt), reconstructs Macro-F1 for all 900 training and inference scores, and verifies that the 300 matched scores agree with the original tables. It also checks the paired changes and direction counts. Interval endpoints come from the archived tables.
 
 ```sh
 python3 -I -B scripts/verify_results.py
 python3 -B -m forklift --help
 ```
 
-To rebuild the figures and run the tests, use a separate environment. The following shell commands create a temporary parent outside the repository. The plotter creates four PNGs and four SVGs in a new directory. Rendering can vary with fonts and library versions.
+To rebuild the figures and run the tests, use a separate environment. The following shell commands create a temporary parent outside the repository. The plotter creates five PNGs and five SVGs in a new directory. Rendering can vary with fonts and library versions.
 
 ```sh
 python3 -m pip install -r requirements-figures.txt -r requirements-analysis.txt
@@ -159,8 +189,8 @@ python3 -B -m unittest discover -s tests -v
 | Available inputs | Commands and scope |
 |---|---|
 | This repository | Check the aggregates, rebuild the figures and test the implementation with synthetic examples. No model runtime is needed. |
-| Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. |
-| Authorized images and weights | `views` constructs crops and masks. `train` fits a classifier on A. `infer` evaluates a selected checkpoint on both test sets. The classifier commands require CUDA. |
+| Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. [`crossed`](EXPERIMENTS.md#crossed-analysis-from-saved-predictions) rebuilds all six crossed tables. |
+| Authorized images and weights | `views` constructs crops and masks. `train` fits a classifier on A. `infer` evaluates a selected checkpoint on both test sets, with an optional `--test-view` to change the inference crop. The classifier commands require CUDA. |
 
 The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and sampling rules. The public images support crop and mask construction. Exact reproduction of the full training and evaluation protocol requires the 13 withheld images and the original model inputs. The release excludes model weights and native detector runtimes. We have not verified that retraining reproduces the reported scores.
 
@@ -170,7 +200,7 @@ The public tables provide per-run metrics and aggregate results. Recomputing the
 
 The 834 images that met the GLIP-T localization criterion formed Dataset A. The primary external evaluation used all 416 photographs in Dataset B (B416), including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
 
-The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. We trained separate classifiers for Raw, DD and Exp at 224 × 224 and 448 × 448 pixels. Each resolution contributed 75 fits. We evaluated all 150 classifiers on both test sets. Fifty additional fits examined complementary masks at 224 pixels.
+The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. We trained separate classifiers for Raw, DD and Exp at 224 × 224 and 448 × 448 pixels. Each resolution contributed 75 fits. We evaluated all 150 classifiers on both test sets. The crossed analysis reused those same 150 classifiers. Fifty additional fits examined complementary masks at 224 pixels.
 
 ## Scope and interpretation
 

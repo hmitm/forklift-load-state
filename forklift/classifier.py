@@ -5,10 +5,10 @@ import os
 
 from PIL import Image
 
-from .study import (DEVELOPMENT, MASKS, MODELS, REGIONS, SETS, VIEWS, binary, check,
+from .study import (DEVELOPMENT, MASKS, MODELS, REGIONS, RUNS, SETS, VIEWS, binary, check,
                     fresh, save_json, sha, write)
 from .validation import is_better
-from .views import construct, image_records
+from .views import bounds, construct, image_records
 
 
 def model_for(name, initial=None):
@@ -121,6 +121,43 @@ def train(args, rows, output):
     print(f"Selected epoch {best_epoch} on A validation.")
 
 
+def check_selection(args, selected):
+    spec = recipe(args)
+    check(all(selected[k] == v for k, v in spec.items()), "Wrong selection for requested fit")
+    check(1 <= int(selected["selected_epoch"]) <= 50, "Invalid selected epoch")
+    check(sha(args.weights) == selected["sha256"], "Weight digest mismatch")
+
+
+def evaluation_view(args):
+    test = getattr(args, "test_view", None)
+    if test is None:
+        return args.view
+    check(args.view in VIEWS and test in VIEWS, "Unsupported cross-view pair")
+    return test
+
+
+def decision(empty, loaded):
+    return int(loaded > empty)
+
+
+def crossed_export(args, rows, predictions, output):
+    """Attach the inference view separately from the training recipe."""
+    regions = dict(zip(VIEWS, REGIONS, strict=True))
+    key = (args.model, args.seed, args.size, regions[args.view])
+    cid = f"C{RUNS.index(key) + 1:03d}"
+    cases = {r["image_id"]: r for r in rows}
+    for r in predictions:
+        case = cases[r["image_id"]]
+        with Image.open(case["source"]) as image:
+            same = bounds(case["box"], "exp050", *image.size) == [0, 0, *image.size]
+        r.pop("region")
+        r.update(train_view=args.view, test_view=args.test_view, cluster_id=case["group"],
+                 checkpoint_id=cid, identical=same)
+    checkpoint = dict(checkpoint_id=cid, architecture=args.model, seed=args.seed,
+                      resolution=args.size, train_view=args.view, sha256=sha(args.weights))
+    write(output / "checkpoints.csv", [checkpoint])
+
+
 def infer(args, rows, output):
     import torch
     from torch.utils.data import DataLoader
@@ -131,25 +168,28 @@ def infer(args, rows, output):
     model.load_state_dict(torch.load(args.weights, map_location="cpu", weights_only=True), strict=True)
     model.cuda().eval()
     region = dict(zip(VIEWS, REGIONS, strict=True)).get(args.view, args.view)
+    test_view = evaluation_view(args)
     predictions = []
     with torch.inference_mode():
         for split in SETS:
-            data = Examples(rows, split, args.view, args.size)
+            data = Examples(rows, split, test_view, args.size)
             for x, y, ids in DataLoader(data, batch_size=32, shuffle=False):
                 logits = model(x.cuda()).cpu()
-                check(torch.isfinite(logits).all(), "Nonfinite evaluation logits")
+                check(logits.dtype == torch.float32 and logits.shape == (len(ids), 2)
+                      and torch.isfinite(logits).all(), "Invalid evaluation logits")
                 for i, t, (empty, loaded) in zip(ids, y.tolist(), logits.tolist(), strict=True):
                     predictions.append(dict(split=split, image_id=i, architecture=args.model,
                                             seed=args.seed, resolution=args.size, region=region,
-                                            prediction=int(loaded > empty), label=t,
+                                            prediction=decision(empty, loaded), label=t,
                                             logit_empty=empty, logit_loaded=loaded))
     check(len(predictions) == 541, "Incomplete evaluation")
+    if getattr(args, "test_view", None) is not None:
+        crossed_export(args, rows, predictions, output)
     write(output / "predictions.csv", predictions)
     print("Evaluated one selected checkpoint on A test and B416.")
 
 
 def run(args):
-    spec = recipe(args)
     training = args.command == "train"
     if args.size == 448 and args.model != "resnet50":
         os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
@@ -158,13 +198,10 @@ def run(args):
     torch.set_num_threads(4)
     check(torch.cuda.is_available(), "Model execution requires compatible CUDA hardware")
     if training:
-        expected = args.sha256
+        recipe(args)
+        check(sha(args.weights) == args.sha256, "Weight digest mismatch")
     else:
-        selected = json.loads(args.selection.read_text(encoding="utf-8"))
-        check(all(selected[k] == v for k, v in spec.items()), "Wrong selection for requested fit")
-        check(1 <= int(selected["selected_epoch"]) <= 50, "Invalid selected epoch")
-        expected = selected["sha256"]
-    check(sha(args.weights) == expected, "Weight digest mismatch")
+        check_selection(args, json.loads(args.selection.read_text(encoding="utf-8")))
     rows = image_records(args.cases, args.images, expected=DEVELOPMENT if training else SETS)
     output = fresh(args.output, args.images)
     (train if training else infer)(args, rows, output)
