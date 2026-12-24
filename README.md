@@ -120,23 +120,27 @@ Scores are mean Macro-F1 (%) at 224 px. Differences use unrounded scores and are
 
 </details>
 
-**Did visibly truncated forklifts benefit more?** We expected a larger gain when DD cut off part of the forklift. The audit found no clear difference between groups. Even on the 273 external images where the box covered most of the forklift, Exp gained **18.74 points** over DD at 224 px.
+**Did visibly truncated forklifts benefit more?** Expansion improved mean Macro-F1 in both coverage groups on both test sets at 224 and 448 px. The differences between groups were too imprecise to establish which benefited more. At 224 px on B407, empty recall fell by 12.76 points for substantially covered forklifts and rose by 5.06 points for clearly truncated ones.
 
 <details>
-<summary>What the localization and coverage checks can tell us</summary>
+<summary>Compare coverage groups and class recall</summary>
 
-The main evaluation includes all 416 external images. Restricting the analysis to 407 adequately localized forklifts changed the 224 px gain from 18.55 to 18.81 points.
+The main evaluation retains all 416 external images. Removing the nine inadequate localizations changed the 224 px expansion gain from 18.55 to 18.81 points. This separate localization check uses a paired image interval.
 
-The coverage audit judged visible forklift structure. It did not label every clue about the load. The last column compares the gain from expansion between the two coverage groups.
+We compared the visible structure of each forklift in the default crop with the original frame. The two groups contain 56 and 69 images on A test and 273 and 134 on B407. A box can cover the vehicle while omitting its load. Inter-rater agreement has not been measured.
 
-| Test set | Substantially covered | Clearly truncated | Truncated − covered (95% CI) |
-|---|---:|---:|---:|
-| A test | +5.02 | +6.70 | +1.68 [−4.12, 7.65] |
-| B407 | +18.74 | +20.51 | +1.78 [−3.08, 6.91] |
+| Test set | Pixels | Substantially covered | Clearly truncated | Truncated − covered (95% CI) |
+|---|---:|---:|---:|---:|
+| A test | 224 | +5.02 | +6.70 | +1.68 [−3.62, 7.40] |
+| A test | 448 | +7.51 | +8.18 | +0.68 [−6.95, 8.34] |
+| B407 | 224 | +18.74 | +20.51 | +1.78 [−3.22, 6.88] |
+| B407 | 448 | +24.13 | +23.40 | −0.73 [−6.82, 5.59] |
 
-All values are Exp minus DD in percentage points, or differences between those gains. The paired 95% intervals here use image resampling. Both intervals include zero, leaving the size and direction of the group difference uncertain. Inter-rater agreement has not been measured.
+Entries are gains in mean Macro-F1 (percentage points) from matched DD to matched Exp. Each of 10,000 paired draws samples the same scenes or events for both groups and resolutions. We compute differences before rounding. All four intervals for the difference include zero. They do not establish equivalence.
 
-[Audit results](results/tables/diagnostics_224.csv) · [Group scores](results/tables/subgroup_profiles_224.csv)
+On B407 the truncated group gained less in loaded recall and fared better in empty recall than the covered group at both resolutions. These exploratory differences were less clear on A test. The intervals are pointwise.
+
+[Coverage results](results/coverage/coverage.csv) · [Class recall](results/coverage/recall.csv) · [Sampling and sensitivity checks](EXPERIMENTS.md#coverage-by-scene-or-event) · [Earlier image intervals](results/tables/diagnostics_224.csv)
 
 </details>
 
@@ -166,7 +170,7 @@ Download every image part for the chosen dataset. See [extraction and usage](EXP
 
 ### Run the checks
 
-Use Python 3.11 from the repository root. The first command runs offline with the standard library. It checks the [24 table digests](results/SHA256SUMS.txt), reconstructs Macro-F1 for all 900 training and inference scores, and verifies that the 300 matched scores agree with the original tables. It also checks the paired changes and direction counts. Interval endpoints come from the archived tables.
+Use Python 3.11 from the repository root. The first command runs offline with the standard library. It checks the [29 table digests](results/SHA256SUMS.txt), reconstructs Macro-F1 for all 900 training and inference scores, and verifies that the 300 matched scores agree with the original tables. It also checks the paired changes, direction counts, 348 coverage endpoints and 63 derived sensitivity comparisons. Interval endpoints come from the archived tables.
 
 ```sh
 python3 -I -B scripts/verify_results.py
@@ -189,7 +193,7 @@ python3 -B -m unittest discover -s tests -v
 | Available inputs | Commands and scope |
 |---|---|
 | This repository | Check the aggregates, rebuild the figures and test the implementation with synthetic examples. No model runtime is needed. |
-| Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. [`crossed`](EXPERIMENTS.md#crossed-analysis-from-saved-predictions) rebuilds all six crossed tables. |
+| Authorized records | `screen` scores stored detector outputs. `rank` recomputes validation curves. `paired` rebuilds four tables. `replay` also checks interval endpoints with a second implementation and reproduces the 224-pixel diagnostics. [`crossed`](EXPERIMENTS.md#crossed-analysis-from-saved-predictions) rebuilds all six crossed tables. [`coverage`](EXPERIMENTS.md#recomputing-coverage) estimates coverage contrasts from the matched records and subgroup annotations. |
 | Authorized images and weights | `views` constructs crops and masks. `train` fits a classifier on A. `infer` evaluates a selected checkpoint on both test sets, with an optional `--test-view` to change the inference crop. The classifier commands require CUDA. |
 
 The [experiment guide](EXPERIMENTS.md) lists input schemas, commands and sampling rules. The public images support crop and mask construction. Exact reproduction of the full training and evaluation protocol requires the 13 withheld images and the original model inputs. The release excludes model weights and native detector runtimes. We have not verified that retraining reproduces the reported scores.
@@ -198,7 +202,7 @@ The public tables provide per-run metrics and aggregate results. Recomputing the
 
 ## Study design
 
-The 834 images that met the GLIP-T localization criterion formed Dataset A. The primary external evaluation used all 416 photographs in Dataset B (B416), including nine with inadequate localization. The 407 localization-adequate cases form a sensitivity analysis only.
+The 834 images that met the GLIP-T localization criterion formed Dataset A. The primary external evaluation used all 416 photographs in Dataset B (B416), including nine with inadequate localization. The 407 adequate localizations form B407 for the localization sensitivity check and coverage analysis.
 
 The final classification panel includes EfficientNetV2-S, ResNet-50, DenseNet-121, RegNetY-8GF and FastViT-SA24 with seeds 1009, 2027, 4099, 12289 and 16381. We trained separate classifiers for Raw, DD and Exp at 224 × 224 and 448 × 448 pixels. Each resolution contributed 75 fits. We evaluated all 150 classifiers on both test sets. The crossed analysis reused those same 150 classifiers. Fifty additional fits examined complementary masks at 224 pixels.
 

@@ -98,11 +98,42 @@ Filter on `scope=fixed_five` for panel results. The view names are `raw`, `dd` a
 
 ## Diagnostic analyses
 
-The 224-pixel analysis includes coverage, localization, same-input cases and masking. The 407 adequate external localizations comprise 273 substantially covered and 134 clearly truncated examples. The change in Exp minus DD after restricting to adequate localizations is +0.26 pp with a paired image interval of −0.37 to +1.04. The nine inadequate cases remain in the main evaluation. Coverage refers to visible mechanical structure. Second-rater agreement has not been estimated.
+We assessed coverage at both resolutions. We retain the original 224 px image-based diagnostics for comparison, including localization and same-input analyses. The masking experiments used 224 px only. The 407 adequate external localizations comprise 273 substantially covered and 134 clearly truncated examples. The change in Exp minus DD after restricting to adequate localizations is +0.26 pp with a paired image interval of −0.37 to +1.04. The nine inadequate cases remain in the main evaluation. Coverage refers to visible mechanical structure. Second-rater agreement has not been estimated.
 
 Clipping made Exp and Raw identical for 58 of 125 A test images and 174 of 416 B images. The two classifiers were trained separately. On the expanded canvas, use the floor of the two lower box coordinates and the ceiling of the upper coordinates. The inside-only view fills the exterior with RGB (124, 116, 104). The outside-only view fills the interior with the same value. On B416 the unmasked Exp view led the two separately trained controls by 10.06 and 19.25 pp respectively. These comparisons cannot isolate a single effect of context, image scale or training.
 
 ![Class recall by input and resolution in the external cohort](figures/04_class_recall.png)
+
+### Coverage by scene or event
+
+This retrospective analysis uses the original matched predictions. The focal comparison was B407 at 224 px. We also examined A test and repeated the analysis at 448 px. For each resolution and coverage group, D is the mean Macro-F1 gain from matched DD to matched Exp. The coverage interaction I is D for clearly truncated forklifts (T) minus D for substantially covered forklifts (C). J subtracts I at 224 from I at 448 within each draw. The training-by-inference interaction in the crossed analysis answers a separate question.
+
+We drew 115 scenes on A or 376 parent events on B with replacement. All members of a sampled unit inherit its multiplicity. On B we applied the localization and coverage filters **after** drawing the full frame. Among the 376 events, 238 contributed only C, 116 only T, 14 both and eight neither. Thus B407 contains images from 368 events. On A three scenes span both coverage groups. Sharing draws preserves the dependence between groups. The 25 fits, two resolutions, two classes and two views use the same weights within each plan.
+
+We computed each fit's Macro-F1 from its weighted confusion counts and averaged the 25 scores with equal weight. Every plan had 10,000 valid draws. Limits are the linear 2.5th and 97.5th percentiles, excluding the observed point. These pointwise intervals condition on the fitted panel. The original image-level estimates use separate draws within C and T.
+
+| Split | px | D in C [95% CI] | D in T [95% CI] | I [95% CI] | Loaded recall contrast | Empty recall contrast |
+|---|---:|---:|---:|---:|---:|---:|
+| A test | 224 | +5.02 [1.19, 8.99] | +6.70 [3.03, 10.99] | +1.68 [−3.62, 7.40] | +0.47 [−8.60, 10.49] | +3.14 [−3.45, 10.09] |
+| A test | 448 | +7.51 [2.28, 13.14] | +8.18 [2.88, 13.89] | +0.68 [−6.95, 8.34] | −2.31 [−13.33, 8.97] | +5.92 [−4.11, 16.98] |
+| B407 | 224 | +18.74 [15.16, 22.18] | +20.51 [16.86, 24.34] | +1.78 [−3.22, 6.88] | −9.50 [−15.67, −3.36] | +17.82 [12.23, 23.55] |
+| B407 | 448 | +24.13 [20.28, 28.00] | +23.40 [18.49, 28.50] | −0.73 [−6.82, 5.59] | −16.06 [−22.00, −10.06] | +19.40 [11.07, 27.74] |
+
+All entries are in percentage points. The last two columns compare T with C in the change in true-class recall. A gain equals the percentage of decisions corrected minus the percentage newly wrong among all images in that class and group. The positive empty recall contrast on B407 at 448 reflects a 17.03-point drop in C. The T estimate alone was +2.37 [−4.59, 9.62]. The four B407 class contrasts excluded zero, while all four A intervals contained zero. These comparisons are exploratory, with no adjustment for multiple comparisons. They do not identify which visual cues the classifiers used.
+
+The paired change J was −1.00 [−6.50, 4.25] on A and −2.51 [−7.26, 2.27] on B407. Neither interval supports a reliable shift with resolution. The sign change on B407 alone does not establish a reversal.
+
+**Sensitivity checks.** We repeated the analysis with 369 merged parent events and with the 368 or 361 events containing eligible images in the two maps. We compared widths across plans without pairing draws between maps. Separately, we reweighted the two true-class rows of each fit's confusion matrix in each draw to the eligible cohort's loaded fraction (57/125 or 242/407) and to 1/2. This preserves the within-class rates. The observed unweighted population remains the main comparison. No fixed mixture or alternate map established a stable ordering of coverage gains.
+
+| Public file | Rows | How to read it |
+|---|---:|---|
+| [coverage.csv](results/coverage/coverage.csv) | 98 | Matched scores, gains D and interaction I by plan and resolution |
+| [resolution.csv](results/coverage/resolution.csv) | 13 | Paired change J for observed and standardized mixtures |
+| [composition.csv](results/coverage/composition.csv) | 105 | Loaded shares, reweighted scores, gains, interactions and shifts from the observed mixture |
+| [recall.csv](results/coverage/recall.csv) | 132 | Recall, corrected and introduced errors, gains and T minus C contrasts by true class |
+| [sensitivity.csv](results/coverage/sensitivity.csv) | 63 | Derived comparisons of interval endpoints and widths. The IDs refer to the first four files. |
+
+Use `plan=A115` or `B376` for the main intervals, and `target=natural` for the observed mixtures. `B369` merges potentially related events. The suffix `_eligible` restricts the sampling frame first. `A_image` and `B_image` reproduce the separate within-group image draws. Only the 224 px image comparison was previously reported. `frame_units` counts sampling units before the mask, `n` counts analyzed images and `support` counts units contributing to that endpoint. `units` distinguishes percentages from percentage points. `formula` links paired contrasts to their components by ID. The sensitivity table repeats source rows and adds a comparator and width difference.
 
 ## Table guide
 
@@ -114,11 +145,11 @@ Clipping made Exp and Raw identical for 58 of 125 A test images and 174 of 416 B
 | metrics.csv | Individual architecture and panel means |
 | intervals.csv | Point estimates and stored 95% limits. Use fixed_five and cluster for the main results. |
 | class_tradeoffs.csv | Changes in per-class recall, Macro-F1 and AUROC |
-| diagnostics_224.csv | Coverage interactions, same-input comparisons and localization sensitivity |
+| diagnostics_224.csv | Historical image-level coverage interactions, same-input comparisons and localization sensitivity |
 | masking_comparisons.csv | Contrasts with separately trained masking controls |
 | seeds.csv and contrast_directions.csv | Seed variation and pairwise directions |
 | subgroup_profiles_224.csv and transitions_224.csv | Composition, rescue and harm by coverage group |
-| merged_events_224.csv | Sensitivity to an alternative event grouping |
+| merged_events_224.csv | Full B416 sensitivity to an alternative event grouping |
 | validation_selected_25.csv and masking_per_seed.csv | Selected validation scores and masking results by seed |
 | detector_screen.csv | Operating points, hits and cases without eligible boxes |
 
@@ -190,7 +221,19 @@ The command writes six aggregate CSVs to a new directory. The optional `--verify
 
 The `paired` and `replay` commands can reconstruct the draws. Omit `--draws` if no archive is available. To check a saved NPZ, provide `A_test_ids` and `B416_ids` as one-dimensional string arrays. For each split use the same prefix followed by `_image` and `_cluster` for integer multiplicity matrices of shape (10000, number of images), with columns aligned to those IDs. Both must equal the reconstructed plans. Object arrays are unsupported.
 
-For coverage, use four children of `SeedSequence([20261002, j])`. Children 1 and 2 sample the covered and truncated subsets. Child 3 samples B407 directly. The paired change from B416 to B407 uses child 0 of the Round 2 external stream and restricts each full draw to adequate cases, retaining multiplicities. Matching and nonmatching inputs use `[20261003, j, 0]` and `[20261003, j, 1]`. Merged events use `[20261004, 1]`.
+For the historical image-based coverage analysis, use four children of `SeedSequence([20261002, j])`. Children 1 and 2 sample the covered and truncated subsets. Child 3 samples B407 directly. The paired change from B416 to B407 uses child 0 of the Round 2 external stream and restricts each full draw to adequate cases, retaining multiplicities. Matching and nonmatching inputs use `[20261003, j, 0]` and `[20261003, j, 1]`. Merged events use `[20261004, 1]`.
+
+### Recomputing coverage
+
+The [coverage command](forklift/coverage.py) uses the same `manifest.csv`, `predictions.csv` and `subgroups.csv` described above. It needs matched DD and Exp decisions from the full 81,150-row panel. Keep the original identifier order under lexical sorting. The merged map must be a coarsening of the primary map. No crossed predictions, model weights or images are required.
+
+```sh
+python3 -B -m forklift coverage --records "$RECORDS" --output "$NEW/coverage" --verify
+```
+
+The parent plans use the same cluster streams as the main analysis. The 369-event plan uses `[20261004, 1]`. Direct eligible plans use `[20261223, G, 407]` with the parent count G of 376 or 369. Image draws use the two child streams above and share the resulting weights across resolutions. An empty class in a draw stops replay. For each class, the standardized analysis multiplies its observed weighted row by the target share divided by its weighted count before scoring.
+
+The command regenerates five CSVs. `--verify` compares keys, design fields, observed scores, interval limits and widths to the frozen summaries with absolute tolerance 1e-9 for numerical values. The auxiliary bootstrap SD is descriptive and is excluded from this comparison. The public [aggregate verifier](scripts/verify_results.py) checks identities, digests and historical anchors without private records. It cannot regenerate the bootstrap limits. Run the [coverage tests](tests/test_coverage.py) with `python3 -B -m unittest discover -s tests -p 'test_coverage.py' -v` using NumPy alone.
 
 ## Images and classifier commands
 

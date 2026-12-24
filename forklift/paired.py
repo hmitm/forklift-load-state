@@ -5,7 +5,6 @@ import math
 from contextlib import nullcontext
 
 import numpy as np
-from sklearn.metrics import roc_auc_score
 
 from .plans import make_weights, paired_plans
 from .study import MODELS, REUSED, RUNS, SEEDS, SETS, TABLES, binary, check, read, sha
@@ -83,6 +82,8 @@ def effects(scores):
 
 
 def summarize(split, rows, scores, matrices, outputs):
+    from sklearn.metrics import roc_auc_score
+
     y = np.array([label for label, _ in rows.values()], dtype=bool)
     pred = (scores > 0).astype(float)
     f1 = macro(y, pred, np.ones((1, len(y))))

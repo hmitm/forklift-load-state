@@ -40,6 +40,9 @@ def parser():
     crossed = command("crossed", "Rebuild the training and inference view comparisons.")
     crossed.add_argument("--records", type=Path, required=True, help="Checkpoint list and predictions")
     verify(crossed)
+    coverage = command("coverage", "Recompute paired coverage and class contrasts at both resolutions.")
+    coverage.add_argument("--records", type=Path, required=True, help="Matched records and subgroups")
+    verify(coverage)
     images(command("views", "Write one unresized view per supplied image."))
     train = command("train", "Fit one classifier on A training and select on A validation using CUDA.")
     train.add_argument("--sha256", required=True, help="Expected SHA-256 of the initialization weights")
@@ -76,6 +79,9 @@ def execute(args):
         replay(args.records, fresh(args.output, args.records), args.draws)
     elif args.command == "crossed":
         from .crossed import analyze
+        analyze(args.records, fresh(args.output, args.records), args.verify)
+    elif args.command == "coverage":
+        from .coverage import analyze
         analyze(args.records, fresh(args.output, args.records), args.verify)
     elif args.command == "views":
         from .views import export_views
